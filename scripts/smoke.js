@@ -38,6 +38,8 @@ try {
   const rb = readFileSync(join(root,'dist','maczigbee.rb'),'utf8');
   assert(rb.includes('sha256 "' + sha + '"'));
   assert(rb.includes('/v' + version + '/' + name + '"'));
+  assert(rb.includes('(bin/"maczigbee").write_env_script libexec/"bin/maczigbee"'),
+    'The Homebrew launcher must be installed at bin/maczigbee');
   console.log('Loopback download, package checksum and Homebrew checksum agree.');
   await run('npm', ['install','--prefix',prefix,'--global','--ignore-scripts','--no-audit','--no-fund','./' + name]);
   const exe = join(prefix, 'bin', 'maczigbee');

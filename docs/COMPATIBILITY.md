@@ -21,7 +21,7 @@ Bluetooth firmware resets interrupted input and audio in early tests. The adapte
 
 | Symptom | What to do |
 | --- | --- |
-| No TSI interface | Run `./bin/maczigbee.js doctor` to check for an accessible Thread radio. |
+| No TSI interface | Run `maczigbee doctor` to check for an accessible Thread radio. |
 | Radio busy | Quit any other coordinator you started. Leave Apple services running. |
 | No device joined | Move the device closer and retry `pair` after shutdown. Start pairing mode when the terminal says **Joining open**. |
 | Device joined but configuration failed | Run `start` with the same network folder. Check the device in Zigbee2MQTT. |
@@ -38,7 +38,7 @@ A quick button tap checks the connection. Two short flashes mean the device is p
 
 ## One battery sensor
 
-With one directly connected sleeping device and no routers, use `./bin/maczigbee.js start --direct-only --duration 600` for a ten-minute session. It skips router broadcasts and tracks individual climate reports. For the same polling behavior with router broadcasts, use `--sleepy-child` instead. Both modes require a duration and check the network topology.
+With one directly connected sleeping device and no routers, use `maczigbee start --direct-only --duration 600` for a ten-minute session. It skips router broadcasts and tracks individual climate reports. For the same polling behavior with router broadcasts, use `--sleepy-child` instead. Both modes require a duration and check the network topology.
 
 The adapter uses [source matching](https://openthread.io/reference/group/radio-operation#otplatradioenablesrcmatch) to tell the sensor whether messages are waiting. If the radio reports a missed MAC acknowledgment for an outgoing APS acknowledgment, the adapter can retry it on the next eligible poll within one second. It never retries an application command this way.
 

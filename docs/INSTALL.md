@@ -1,6 +1,19 @@
 # Installation options
 
-For a source checkout, use the [quick start](../README.md#quick-start). For a packaged build, use the local archive below. The public distribution commands apply after publication.
+Choose [Homebrew](#homebrew), [npm](#npm), [source](#from-source) or a [release archive](https://github.com/mklikushin/maczigbee/releases/tag/v0.1.0-alpha.1). All routes require Apple Command Line Tools and an Apple silicon Mac with a Thread radio.
+
+## From source
+
+Use arm64 Node.js 24 or 22.22.2+ on the 22.x line.
+
+```sh
+git clone https://github.com/mklikushin/maczigbee.git
+cd maczigbee
+npm ci --ignore-scripts
+./bin/maczigbee.js doctor
+```
+
+Run `./bin/maczigbee.js pair` for your first device, then `./bin/maczigbee.js start` for later sessions.
 
 ## Install a local archive
 
@@ -21,14 +34,16 @@ npm install --prefix ./maczigbee-test --ignore-scripts ./maczigbee-0.1.0-alpha.1
 
 After a global install, run `maczigbee pair` for your [first device](../README.md#pair-your-first-device) or `maczigbee start` to resume.
 
-## npm after publication
+## npm
+
+Use `maczigbee@alpha` to follow the alpha channel or pin this version.
 
 ```sh
 npm install --global --ignore-scripts maczigbee@0.1.0-alpha.1
 maczigbee doctor
 ```
 
-## Download with curl after the GitHub release
+## Download with curl
 
 The download is a versioned npm tarball. Inspect the downloaded files before installing. A checksum from the same server helps detect corruption. Verify its authenticity separately.
 
@@ -40,15 +55,16 @@ curl -fL --proto '=https' --proto-redir '=https' -O "$base/maczigbee-0.1.0-alpha
   npm install --global --ignore-scripts ./maczigbee-0.1.0-alpha.1.tgz
 ```
 
-## Homebrew after the tap is published
+## Homebrew
 
 ```sh
 brew tap mklikushin/maczigbee
+brew trust --formula mklikushin/maczigbee/maczigbee
 brew install mklikushin/maczigbee/maczigbee
 maczigbee doctor
 ```
 
-This route uses the separate `mklikushin/homebrew-maczigbee` tap with a versioned formula and Node 24. It is independent of Homebrew core.
+The [tap](https://github.com/mklikushin/homebrew-maczigbee) pins the release checksum and installs Node 24. The [trust command](https://docs.brew.sh/Tap-Trust) applies only to this formula.
 
 ## Stop and remove
 
