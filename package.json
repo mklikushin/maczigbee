@@ -1,0 +1,57 @@
+{
+  "name": "maczigbee",
+  "version": "0.1.0-alpha.1",
+  "description": "Run a local Zigbee2MQTT coordinator with the built-in Thread radio on compatible Apple silicon Macs.",
+  "license": "MIT",
+  "publishConfig": {
+    "tag": "alpha"
+  },
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mklikushin/maczigbee.git"
+  },
+  "bin": {
+    "maczigbee": "bin/maczigbee.js"
+  },
+  "files": [
+    "npm-shrinkwrap.json",
+    "bin/maczigbee.js",
+    "lib/*.js",
+    "native/*.c",
+    "native/*.h",
+    "docs/COMPATIBILITY.md",
+    "THIRD_PARTY.md",
+    "SECURITY.md",
+    "docs/INSTALL.md",
+    "docs/DEVELOPERS.md",
+    "CONTRIBUTING.md"
+  ],
+  "engines": {
+    "node": "^22.22.2 || ^24.0.0"
+  },
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node bin/maczigbee.js build",
+    "release:local": "node scripts/release.js"
+  },
+  "dependencies": {
+    "aedes": "1.2.0",
+    "js-yaml": "5.6.1",
+    "zigbee-on-host": "0.2.4",
+    "zigbee2mqtt": "2.14.2"
+  },
+  "keywords": [
+    "macos",
+    "zigbee",
+    "zigbee2mqtt",
+    "apple-silicon",
+    "thread"
+  ]
+}
