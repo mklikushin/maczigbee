@@ -20,7 +20,7 @@ brew install mklikushin/maczigbee/maczigbee
 npm install --global --ignore-scripts maczigbee@alpha
 ```
 
-[Download the release](https://github.com/mklikushin/maczigbee/releases/tag/v0.1.0-alpha.1) · [Run from source](docs/INSTALL.md#from-source)
+[Download the release](https://github.com/mklikushin/maczigbee/releases/tag/v0.1.0-alpha.2) · [Run from source](docs/INSTALL.md#from-source)
 
 ## Pair your first device
 

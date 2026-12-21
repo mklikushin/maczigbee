@@ -1,6 +1,6 @@
 {
   "name": "maczigbee",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Run a local Zigbee2MQTT coordinator with the built-in Thread radio on compatible Apple silicon Macs.",
   "license": "MIT",
   "publishConfig": {

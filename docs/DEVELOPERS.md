@@ -13,7 +13,7 @@ For a first reading use [pair](../README.md#pair-your-first-device). It includes
 The command writes one JSON object to stdout. On failure it includes an `error` field and exits with a nonzero status.
 
 ```json
-{"version":"0.1.0-alpha.1","platform":"darwin","arch":"arm64","node":"22.23.4","compiler":true,"interfacePresent":true,"threadServiceIdle":true,"radioOpened":false,"bluetoothRisk":true}
+{"version":"0.1.0-alpha.2","platform":"darwin","arch":"arm64","node":"22.23.4","compiler":true,"interfacePresent":true,"threadServiceIdle":true,"radioOpened":false,"bluetoothRisk":true}
 ```
 
 Use `--port 8890` to change the console port. To keep multiple networks separate, pass the same private `--data-dir PATH` to `pair` and `start` for each network.

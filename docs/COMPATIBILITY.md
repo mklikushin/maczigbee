@@ -23,6 +23,8 @@ Bluetooth firmware resets interrupted input and audio in early tests. The adapte
 | --- | --- |
 | No TSI interface | Run `maczigbee doctor` to check for an accessible Thread radio. |
 | Radio busy | Quit any other coordinator you started. Leave Apple services running. |
+| Could not start the coordinator | The radio was found, but Zigbee setup failed before pairing. Include the reason shown in your report. |
+| Radio still on from this session | maczigbee tried to switch it off and could not. Restart the Mac before trying again. |
 | No device joined | Move the device closer and retry `pair` after shutdown. Start pairing mode when the terminal says **Joining open**. |
 | Device joined but configuration failed | Run `start` with the same network folder. Check the device in Zigbee2MQTT. |
 | Readings look stale | Check the report time for each field. [Cached values](https://www.zigbee2mqtt.io/guide/configuration/all-settings.html#cache-state) can appear in later messages. |

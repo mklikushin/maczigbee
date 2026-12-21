@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {EventEmitter, once} from 'node:events';
 import {spawn, spawnSync} from 'node:child_process';
 import {connect, createServer} from 'node:net';
-import {Duplex} from 'node:stream';
+import {Duplex, PassThrough} from 'node:stream';
 import {encodeSpinelFrame, writePropertyb} from 'zigbee-on-host/dist/spinel/spinel.js';
 import {MACHandler} from 'zigbee-on-host/dist/zigbee-stack/mac-handler.js';
 import {NWKHandler} from 'zigbee-on-host/dist/zigbee-stack/nwk-handler.js';
@@ -17,9 +17,9 @@ import {encodeMACFrame, encodeMACFrameZigbee} from 'zigbee-on-host/dist/zigbee/m
 import {attachSleepy, installDirectOnly, MATCH} from '../lib/sleepy.js';
 import {checkFirstPair, checkSleepyNetwork, durationMs, environment, ensureNetwork, lockNetwork, port} from '../lib/config.js';
 import {firstPair} from '../lib/pair.js';
-import {compile, frameReader, requireInactive, transmitQueue} from '../lib/radio.js';
+import {compile, frameReader, openRadio, requireInactive, transmitQueue} from '../lib/radio.js';
 import {setTimeout as sleep} from 'node:timers/promises';
-import {isChildSocket, localBroker, onlineDeadline} from '../lib/session.js';
+import {isChildSocket, localBroker, onlineDeadline, session, startupReason} from '../lib/session.js';
 
 function fixture(tid, active) {
   const encoded = encodeSpinelFrame({header:{flg: 2, nli: 0, tid}, commandId: 6, payload:Buffer.of(32, active)});
@@ -56,7 +56,10 @@ test('check the PHY without changing anything and reject a busy radio', async ()
       socket.emit('data', fixture(7,0));
       socket.emit('data', fixture(1,value));
     };
-    if (value) await assert.rejects(requireInactive(socket), /already active/);
+    if (value) {
+      await assert.rejects(requireInactive(socket), /already active/);
+      await assert.rejects(requireInactive(socket, true, false, true), /still on from this session/);
+    }
     else await requireInactive(socket);
     assert.equal(socket.listenerCount('data'), 0);
   }
@@ -780,4 +783,94 @@ test('only the intended child owns a local connection', {skip:process.platform !
   t.after(() => socket.destroy());
   assert.equal(isChildSocket(process.pid, socket), false);
   assert.equal(isChildSocket(child.pid, socket), true);
+});
+
+// A simulated radio as a real helper process. It answers what the driver asks
+// and rejects one property. The physical radio is never opened.
+function simulated(t, {reject = 0, stuck = false, foreign = false} = {}) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'maczigbee-sim-')));
+  t.after(() => rmSync(root, {recursive: true, force: true}));
+  const helper = join(root, 'helper.mjs'), state = join(root, 'radio.json');
+  writeFileSync(helper, `#!${process.execPath}
+import {Socket} from 'node:net';
+import {writeFileSync} from 'node:fs';
+import {encodeSpinelFrame, decodeSpinelFrame, getPackedUInt} from ${JSON.stringify(import.meta.resolve('zigbee-on-host/dist/spinel/spinel.js'))};
+import {frameReader} from ${JSON.stringify(new URL('../lib/radio.js', import.meta.url).href)};
+const frame = (tid, commandId, body) => { const e = encodeSpinelFrame({header: {flg: 2, nli: 0, tid}, commandId, payload: Buffer.from(body)}); return Buffer.from(e.data.subarray(0, e.length)); };
+const values = new Map([[1, [4, 3]], [2, [...Buffer.from('SIMULATED/1.0\\0')]], [3, [3]], [176, [11]], [177, [4]],
+  [36, [0xb5]], [37, [0]], [38, [0xa0]], [39, [0x9c]], [32, [0]], [55, [0]], [4867, [0]]]);
+let raw = Buffer.alloc(0), reads = 0;
+const pipe = new Socket({fd: 3});
+pipe.on('error', () => process.exit(0));
+pipe.on('end', () => process.exit(0));
+pipe.on('data', chunk => {
+  raw = Buffer.concat([raw, chunk]);
+  while (raw.length > 2 && raw.length >= 2 + raw.readUInt16BE(0)) {
+    const size = raw.readUInt16BE(0);
+    parse(raw.subarray(2, 2 + size));
+    raw = raw.subarray(2 + size);
+  }
+});
+const parse = frameReader((_, decoded) => {
+  const {header: {tid}, commandId, payload} = decodeSpinelFrame(decoded);
+  if (commandId === 1) return pipe.write(frame(0, 6, [0, 114]));
+  const [id, offset] = getPackedUInt(payload, 0);
+  // Something else switches the radio on after the first idle check.
+  if (commandId === 2 && id === 32 && ${foreign} && reads++) return pipe.write(frame(tid, 6, [32, 1]));
+  if (commandId === 2) return pipe.write(values.has(id) ? frame(tid, 6, [...payload.subarray(0, offset), ...values.get(id)]) : frame(tid, 6, [0, 13]));
+  if (id === ${reject}) return pipe.write(frame(tid, 6, [0, 3]));
+  if (!(id === 32 && ${stuck} && !payload[offset])) values.set(id, [...payload.subarray(offset)]);
+  writeFileSync(${JSON.stringify(state)}, JSON.stringify({phy: values.get(32)[0], stream: values.get(55)[0]}));
+  pipe.write(frame(tid, 6, payload));
+});
+`);
+  chmodSync(helper, 0o755);
+  const code = process.exitCode, errors = [];
+  t.after(() => { process.exitCode = code; });
+  t.mock.method(console, 'error', (...args) => errors.push(args.join(' ')));
+  return {dir: join(root, 'data'), helper, errors, radio: () => existsSync(state) ? JSON.parse(readFileSync(state)) : null};
+}
+const sim = {skip: process.platform !== 'darwin', timeout: 60000};
+const stillOn = 'Radio shutdown unconfirmed. The radio is still on from this session. Restart the Mac before trying again.';
+
+// PHY_CHAN and MAC_RAW_STREAM_ENABLED. Both are set after the radio is switched on.
+for (const [reject, stuck] of [[33, false], [55, false], [33, true]]) {
+  test('Zigbee2MQTT fails on property ' + reject + (stuck ? ' and the radio ignores the off command' : ' and the radio is switched off'), sim, async t => {
+    const w = simulated(t, {reject, stuck}), mask = process.umask(0o077);
+    t.after(() => process.umask(mask));
+    await assert.rejects(session({dir: w.dir, exe: w.helper, webPort: null, duration: 4000}),
+      {message: 'Zigbee2MQTT could not start the coordinator. The radio rejected a startup command (INVALID_ARGUMENT).'});
+    assert.deepEqual(w.radio(), {phy: stuck ? 1 : 0, stream: 0});
+    assert.deepEqual(w.errors, stuck ? [stillOn] : []);
+  });
+}
+
+test('the radio is not switched off once ownership is lost', sim, async t => {
+  const w = simulated(t), peer = new PassThrough();
+  let lost = false;
+  const radio = await openRadio(w.helper, assert.fail, () => { if (lost) throw Error('Bluetooth restarted.'); });
+  radio.connect(peer);
+  peer.emit('data', message(1, 3, 32, 1));
+  while (!w.radio()) await sleep(10);
+  lost = true;
+  await radio.close();
+  assert.equal(w.radio().phy, 1);
+  assert.match(w.errors[0], /unconfirmed.*Bluetooth restarted/);
+});
+
+test('a radio this session never switched on is only read', sim, async t => {
+  const w = simulated(t, {foreign: true});
+  const radio = await openRadio(w.helper, assert.fail, () => {});
+  radio.connect(new PassThrough());
+  await radio.close();
+  assert.equal(w.radio(), null); // Written on every property change.
+  assert.equal(w.errors.length, 1);
+});
+
+test('startup reasons never repeat upstream text', () => {
+  assert.match(startupReason('Error: -x-> SPINEL[tid=4] Timeout after 10000ms'), /did not answer/);
+  assert.match(startupReason('Error: Reset timeout after 5000ms'), /reset/);
+  assert.match(startupReason('Error: Failed with status=undefined'), /unknown status/);
+  assert.equal(startupReason('Error: Failed with status=BUSY private'), 'The radio rejected a startup command (BUSY).');
+  assert.equal(startupReason('Error: device private key private'), null);
 });
